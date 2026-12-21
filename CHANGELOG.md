@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0] - 2026-12-21
+
+### Added
+
+- `GuardReporter` takes an optional `propertyKey` and sends it as
+  `property_key` on every event (email-guard-spec 1.6.0, section 11.2), so the
+  dashboard can split decisions per site or form. Without it (or with a blank
+  value) the field is left out and events aggregate on the account, as before.
+  It is the last constructor argument, so existing positional calls keep
+  working. (EM-1263)
+
+### Changed
+
+- SPEC_VERSION is now 1.6.0. No conformance vector changed.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added

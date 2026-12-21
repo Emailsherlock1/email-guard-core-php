@@ -11,6 +11,7 @@ use Emailsherlock\EmailGuard\Local\DisposableSnapshot;
 use Emailsherlock\EmailGuard\Result;
 use Emailsherlock\EmailGuard\Tests\Support\MockTransport;
 use Emailsherlock\EmailGuard\Verdict;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -70,6 +71,47 @@ final class GuardReporterTest extends TestCase
         $this->assertSame('local', $body['events'][0]['source']);
         $this->assertSame('symfony-bundle', $body['events'][0]['integration']);
         // Queue cleared after flush.
+        $this->assertSame([], $reporter->pending());
+    }
+
+    public function testPropertyKeyRidesAlongOnEveryEvent(): void
+    {
+        $transport = MockTransport::respondingWith([]);
+        $reporter = new GuardReporter(apiKey: 'k', transport: $transport, propertyKey: " egp_site_a\n");
+
+        $reporter->record($this->makeResult(), 'mailinator.com');
+        $reporter->record($this->makeResult(), 'deleted.invalid');
+        $reporter->flush();
+
+        $body = json_decode((string) $transport->lastBody, true);
+        $this->assertSame(['egp_site_a', 'egp_site_a'], array_column($body['events'], 'property_key'));
+    }
+
+    #[DataProvider('blankPropertyKeys')]
+    public function testBlankPropertyKeyLeavesTheFieldOut(?string $propertyKey): void
+    {
+        $reporter = new GuardReporter(apiKey: 'k', propertyKey: $propertyKey);
+
+        $reporter->record($this->makeResult(), 'mailinator.com');
+
+        $this->assertArrayNotHasKey('property_key', $reporter->pending()[0]);
+    }
+
+    /** @return iterable<string, array{?string}> */
+    public static function blankPropertyKeys(): iterable
+    {
+        yield 'null' => [null];
+        yield 'empty' => [''];
+        yield 'whitespace' => [' '];
+    }
+
+    public function testPropertyKeyAloneDoesNotEnableReporting(): void
+    {
+        $reporter = new GuardReporter(apiKey: null, propertyKey: 'egp_site_a');
+
+        $reporter->record($this->makeResult(), 'mailinator.com');
+
+        $this->assertFalse($reporter->isEnabled());
         $this->assertSame([], $reporter->pending());
     }
 

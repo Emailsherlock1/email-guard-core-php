@@ -160,6 +160,16 @@ $guard->check($email);   // records automatically
 $reporter->flush();      // batched POST /v1/guard/events
 ```
 
+Running the guard on more than one site or form? Create a property for each in
+your dashboard and pass its key, and the dashboard splits decisions by it:
+
+```php
+$reporter = new GuardReporter(apiKey: $key, integration: 'my-app', propertyKey: 'egp_...');
+```
+
+Without `propertyKey`, or with a key your account does not own, events count
+for the account as a whole.
+
 Key-gated (no key, no telemetry), fail-silent (a reporting failure never
 breaks or slows the host), and it sends the domain only, never the address.
 
