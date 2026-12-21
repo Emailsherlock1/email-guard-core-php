@@ -25,7 +25,7 @@ final class GuardReporter
 
     public function __construct(
         private readonly ?string $apiKey,
-        private readonly string $baseUrl = 'https://api.emailsherlock.com',
+        private readonly string $baseUrl = EmailGuard::DEFAULT_BASE_URL,
         private readonly int $timeoutMs = 800,
         private readonly ?string $integration = null,
         private readonly ?TransportInterface $transport = null,

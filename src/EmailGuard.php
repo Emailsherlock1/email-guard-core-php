@@ -24,8 +24,9 @@ use Emailsherlock\EmailGuard\Local\SyntaxChecker;
  */
 final class EmailGuard
 {
-    public const VERSION = '0.5.0';
+    public const VERSION = '0.6.0';
     public const SPEC_VERSION = '1.5.0';
+    public const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
 
     private const DEFAULTS = [
         'api_key' => null,
@@ -33,7 +34,7 @@ final class EmailGuard
         'review_on' => [],
         'fail_open' => true,
         'timeout_ms' => 800,
-        'base_url' => 'https://api.emailsherlock.com',
+        'base_url' => self::DEFAULT_BASE_URL,
     ];
 
     /** @var array{api_key: ?string, block_on: list<string>, review_on: list<string>, fail_open: bool, timeout_ms: int, base_url: string} */
