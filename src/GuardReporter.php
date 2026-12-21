@@ -23,13 +23,24 @@ final class GuardReporter
     /** @var list<array<string, mixed>> */
     private array $pending = [];
 
+    private readonly ?string $propertyKey;
+
+    /**
+     * @param string|null $propertyKey key of the guard property (one site or
+     *   form in the dashboard) to attribute the events to. A label, not a
+     *   credential: it does not enable reporting. Null or blank leaves the
+     *   field out, and the events aggregate on the account.
+     */
     public function __construct(
         private readonly ?string $apiKey,
         private readonly string $baseUrl = EmailGuard::DEFAULT_BASE_URL,
         private readonly int $timeoutMs = 800,
         private readonly ?string $integration = null,
         private readonly ?TransportInterface $transport = null,
+        ?string $propertyKey = null,
     ) {
+        $propertyKey = trim((string) $propertyKey);
+        $this->propertyKey = $propertyKey !== '' ? $propertyKey : null;
     }
 
     public function isEnabled(): bool
@@ -47,7 +58,7 @@ final class GuardReporter
             return;
         }
 
-        $this->pending[] = [
+        $event = [
             'domain' => $domain,
             'verdict' => $result->verdict->value,
             'action' => $result->action->value,
@@ -58,6 +69,11 @@ final class GuardReporter
             'lib_version' => EmailGuard::VERSION,
             'spec_version' => EmailGuard::SPEC_VERSION,
         ];
+        if ($this->propertyKey !== null) {
+            $event['property_key'] = $this->propertyKey;
+        }
+
+        $this->pending[] = $event;
     }
 
     /**

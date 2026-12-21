@@ -24,8 +24,8 @@ use Emailsherlock\EmailGuard\Local\SyntaxChecker;
  */
 final class EmailGuard
 {
-    public const VERSION = '0.6.0';
-    public const SPEC_VERSION = '1.5.0';
+    public const VERSION = '0.7.0';
+    public const SPEC_VERSION = '1.6.0';
     public const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
 
     private const DEFAULTS = [
