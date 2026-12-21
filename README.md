@@ -73,7 +73,11 @@ Plus `apiCalled` and `apiResponse` (the raw Verify API payload, informational).
 | `review_on` | `[]` | verdicts that flag for a second gate |
 | `fail_open` | `true` | an API outage lets addresses through, never blocks them |
 | `timeout_ms` | `800` | total budget for the API call |
-| `base_url` | `https://api.emailsherlock.com` | override for testing |
+| `base_url` | `https://api.hostsherlock.com` | override for testing |
+
+Since 0.5.0 the default `base_url` is `https://api.hostsherlock.com`. Earlier
+versions call `https://api.emailsherlock.com`, the API's previous host name. It
+keeps working until a date we announce separately, so upgrade before then.
 
 Policy is yours: the guard reports verdicts, your `block_on` decides what a
 deny is. The defaults block provable junk and let everything debatable

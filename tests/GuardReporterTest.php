@@ -32,12 +32,23 @@ final class GuardReporterTest extends TestCase
         $this->assertSame(0, $transport->calls);
     }
 
+    public function testDefaultBaseUrlIsTheHostSherlockApiHost(): void
+    {
+        $transport = MockTransport::respondingWith(['accepted' => 1, 'rejected' => 0]);
+        $reporter = new GuardReporter(apiKey: 'k-internal', transport: $transport);
+
+        $reporter->record($this->makeResult(), 'mailinator.com');
+        $reporter->flush();
+
+        $this->assertSame('https://api.hostsherlock.com/v1/guard/events', $transport->lastUrl);
+    }
+
     public function testFlushPostsBatchedEventsToTheIngestEndpoint(): void
     {
         $transport = MockTransport::respondingWith(['accepted' => 2, 'rejected' => 0]);
         $reporter = new GuardReporter(
             apiKey: 'k-internal',
-            baseUrl: 'https://api.emailsherlock.com',
+            baseUrl: 'https://api.hostsherlock.com',
             integration: 'symfony-bundle',
             transport: $transport,
         );
@@ -47,7 +58,7 @@ final class GuardReporterTest extends TestCase
         $reporter->flush();
 
         $this->assertSame(1, $transport->calls);
-        $this->assertSame('https://api.emailsherlock.com/v1/guard/events', $transport->lastUrl);
+        $this->assertSame('https://api.hostsherlock.com/v1/guard/events', $transport->lastUrl);
         $this->assertSame('k-internal', $transport->lastHeaders['X-API-Key']);
 
         $body = json_decode((string) $transport->lastBody, true);

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0] - 2026-12-21
+
+### Changed
+
+- The default `base_url` is `https://api.hostsherlock.com`. Until 0.4.2 it was
+  `https://api.emailsherlock.com`, the API's previous host name, which keeps
+  working until a date announced separately. `EmailGuard` and `GuardReporter`
+  read one constant, `EmailGuard::DEFAULT_BASE_URL`. An explicit `base_url`
+  in your config is unaffected.
+
 ## [0.4.2] - 2026-11-26
 
 ### Fixed

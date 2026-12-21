@@ -35,7 +35,7 @@ final class EmailGuardTest extends TestCase
 
         $result = $guard->check('  Jane.Doe@Real-Corp.com  ');
 
-        $this->assertSame('https://api.emailsherlock.com/v1/verify/single', $transport->lastUrl);
+        $this->assertSame('https://api.hostsherlock.com/v1/verify/single', $transport->lastUrl);
         $this->assertSame('k-123', $transport->lastHeaders['X-API-Key']);
         // Trimmed, original case preserved: the address goes to the API as typed.
         $this->assertSame('{"email":"Jane.Doe@Real-Corp.com"}', $transport->lastBody);
