@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Emailsherlock\EmailGuard;
 
 /**
- * Reason codes produced by the local checks (email-guard-spec, section 6.2).
- * Reasons from the Verify API pass through verbatim and are not enumerated
- * here; the spec requires unrecognized strings to survive untouched.
+ * Reason codes produced by the local checks (email-guard-spec, section 6.2),
+ * plus the names the spec reserves for the API's own degrade and for signals.
+ * Every other reason from the Verify API passes through verbatim and is not
+ * enumerated here; the spec requires unrecognized strings to survive untouched.
  */
 final class Reason
 {
@@ -16,9 +17,11 @@ final class Reason
     public const DISPOSABLE_PROVIDER = 'disposable_provider';
 
     /**
-     * Umbrella reason for any degraded check (spec 5.2). Always present when a
-     * wanted API call failed, regardless of cause. The granular reasons below
-     * are appended after it when the failure can be attributed.
+     * Umbrella reason for a degraded check caused by a transport failure (spec
+     * 5.2). Always present when a wanted API call failed, regardless of cause.
+     * The granular reasons below are appended after it when the failure can be
+     * attributed. A server-signalled degrade ({@see self::QUOTA_EXHAUSTED})
+     * does not carry it; count every degraded check by `Result::$degraded`.
      */
     public const API_UNAVAILABLE = 'api_unavailable';
 
@@ -36,6 +39,14 @@ final class Reason
 
     /** A 2xx answer whose body was not the expected JSON (spec 5.2). */
     public const API_BAD_RESPONSE = 'api_bad_response';
+
+    /**
+     * The API answered with `degraded: true` because the account's monthly
+     * guard quota is used up (spec 5.2 and 6.2, since 1.7.0). The guard does
+     * not mint it: it passes through from the body's `decision.reasons`, as any
+     * later degrade reason the server sends would.
+     */
+    public const QUOTA_EXHAUSTED = 'quota_exhausted';
 
     /**
      * Appended when the `relay` signal is active (spec 6.5). Not a local-check

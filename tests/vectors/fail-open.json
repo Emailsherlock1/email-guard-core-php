@@ -1,6 +1,6 @@
 {
   "format": "email-guard-vectors/1",
-  "spec_version": "1.3.0",
+  "spec_version": "1.7.0",
   "category": "fail-open",
   "vectors": [
     {
@@ -118,6 +118,96 @@
         "api": { "fail": "timeout" }
       },
       "expected": { "verdict": "unknown", "action": "deny", "reasons": ["api_unavailable", "api_timeout"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-013",
+      "description": "A server-signalled degrade (used-up quota) with the default config lets the address through; the reason is passed through from decision.reasons, without api_unavailable",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "relay": false, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] }, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-014",
+      "description": "fail_open false turns a server-signalled degrade into a deny, as with an outage",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key", "fail_open": false },
+        "api": { "result": "unknown", "reason": null, "relay": false, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] }, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "deny", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-015",
+      "description": "A server-signalled degrade bypasses block_on: blocking unknown must not reject every signup until the quota resets (contrast with fo-019)",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "unknown"] },
+        "api": { "result": "unknown", "reason": null, "relay": false, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] }, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-016",
+      "description": "No other body field feeds a server-signalled degrade: relay true in the body, with relay in block_on, sets no signal and does not deny",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "relay"] },
+        "api": { "result": "unknown", "reason": null, "relay": true, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] }, "degraded": true, "relay_provider": "simplelogin" }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-017",
+      "description": "No other body field feeds a server-signalled degrade: result and reason in the body are ignored, the verdict is unknown",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "invalid", "reason": "no_mx", "relay": false, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] }, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-018",
+      "description": "degraded false is a normal answer and maps as usual",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "relay": false, "spam_trap": false, "decision": { "recommendation": "allow", "reasons": [] }, "degraded": false }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "fo-019",
+      "description": "Without degraded true, decision.reasons stays unread: an answered unknown carrying quota_exhausted there still meets block_on (contrast with fo-015)",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "unknown"] },
+        "api": { "result": "unknown", "reason": null, "decision": { "recommendation": "review", "reasons": ["quota_exhausted"] } }
+      },
+      "expected": { "verdict": "unknown", "action": "deny", "reasons": [], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "fo-020",
+      "description": "decision.reasons passes through verbatim and in order, a reason this spec does not reserve included; non-string entries are skipped",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "relay": false, "spam_trap": false, "decision": { "recommendation": "review", "reasons": ["quota_exhausted", "future_degrade_reason", 7] }, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted", "future_degrade_reason"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "fo-021",
+      "description": "A server-signalled degrade without a decision object leaves the reasons empty; the degraded flag alone carries the state",
+      "input": {
+        "email": "jane@real-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": [], "degraded": true, "api_called": true }
     }
   ]
 }

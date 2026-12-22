@@ -24,8 +24,8 @@ use Emailsherlock\EmailGuard\Local\SyntaxChecker;
  */
 final class EmailGuard
 {
-    public const VERSION = '0.7.0';
-    public const SPEC_VERSION = '1.6.0';
+    public const VERSION = '0.8.0';
+    public const SPEC_VERSION = '1.7.0';
     public const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
 
     private const DEFAULTS = [
@@ -111,16 +111,29 @@ final class EmailGuard
             $apiCalled = true;
             try {
                 $apiResponse = $this->callApi($address);
-                $verdict = Verdict::tryFrom((string) ($apiResponse['result'] ?? '')) ?? Verdict::Unknown;
-                $reason = $apiResponse['reason'] ?? null;
-                if (is_string($reason) && $reason !== '') {
-                    $reasons[] = $reason;
+                if (($apiResponse['degraded'] ?? null) === true) {
+                    // Server-signalled degrade (spec 5.2, since 1.7.0): the API
+                    // answered but deliberately did not check, e.g. a used-up
+                    // monthly quota. No other body field feeds the result, so
+                    // result, reason and every signal stay unread and the
+                    // signals keep their false default.
+                    $verdict = Verdict::Unknown;
+                    $reasons = self::serverDegradeReasons($apiResponse);
+                    $degraded = true;
+                } else {
+                    $verdict = Verdict::tryFrom((string) ($apiResponse['result'] ?? '')) ?? Verdict::Unknown;
+                    $reason = $apiResponse['reason'] ?? null;
+                    if (is_string($reason) && $reason !== '') {
+                        $reasons[] = $reason;
+                    }
+                    [$signals, $signalDetails] = self::readSignals($apiResponse);
                 }
-                [$signals, $signalDetails] = self::readSignals($apiResponse);
             } catch (TransportException $exception) {
                 $verdict = Verdict::Unknown;
                 // api_unavailable is the stable umbrella for any degraded
-                // check (spec 5.2); the attributed cause rides after it so
+                // check caused by a transport failure (spec 5.2); a
+                // server-signalled degrade above does not carry it. The
+                // attributed cause rides after it so
                 // telemetry can separate a slow API from an errored one.
                 $reasons = [Reason::API_UNAVAILABLE];
                 $granular = self::degradedReason($exception);
@@ -240,6 +253,31 @@ final class EmailGuard
             },
             default => null,
         };
+    }
+
+    /**
+     * The reasons of a server-signalled degrade (spec 5.2): the strings of the
+     * body's `decision.reasons`, verbatim and in order, with any non-string
+     * entry skipped. A missing or malformed list yields no reasons, and the
+     * `degraded` flag alone carries the state.
+     *
+     * This is the one place the guard reads the response's `decision` object,
+     * and only on a `degraded: true` body (spec 5.1): the reasons label the
+     * result, the action still comes from `fail_open` alone.
+     *
+     * @param array<string, mixed> $response
+     *
+     * @return list<string>
+     */
+    private static function serverDegradeReasons(array $response): array
+    {
+        $decision = $response['decision'] ?? null;
+        $listed = is_array($decision) ? ($decision['reasons'] ?? null) : null;
+        if (!is_array($listed)) {
+            return [];
+        }
+
+        return array_values(array_filter($listed, 'is_string'));
     }
 
     /**

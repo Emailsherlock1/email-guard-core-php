@@ -60,7 +60,7 @@ Every check returns a `Result` with four spec-defined fields:
 | `verdict` | `Verdict` | `valid`, `invalid`, `disposable`, `role`, `catch_all`, `unknown` |
 | `action` | `Action` | `allow`, `deny`, `review`, resolved from your policy |
 | `reasons` | `string[]` | machine-readable codes, e.g. `reserved_tld`, `mailbox_not_found` |
-| `degraded` | `bool` | true when the API was wanted but unreachable |
+| `degraded` | `bool` | true when the API was wanted but unreachable, or answered that it did not check |
 
 Plus `apiCalled`, `apiResponse` (the raw Verify API payload, informational) and
 the signal fields below.
@@ -88,6 +88,12 @@ deny is. The defaults block provable junk and let everything debatable
 more than a leaked junk signup. If the API is unreachable, the local checks
 keep working and the rest passes with `degraded: true`. Set
 `'fail_open' => false` if your form prefers to reject on outage.
+
+The same holds when your account's monthly guard quota is used up. The API
+then answers with `degraded: true`, and the guard treats it like an outage:
+verdict `unknown`, `fail_open` decides, and `block_on` / `review_on` do not
+apply. The reasons carry `quota_exhausted` instead of `api_unavailable`. The
+next check calls the API again, so checks resume when the quota resets.
 
 ## Signals
 
