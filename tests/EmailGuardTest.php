@@ -255,6 +255,56 @@ final class EmailGuardTest extends TestCase
         $this->assertSame([Reason::API_UNAVAILABLE], $result->reasons);
     }
 
+    public function testServerSignalledDegradeLeavesSignalFieldsUnsetAndKeepsRawResponse(): void
+    {
+        // The vectors compare verdict/action/reasons/degraded only. The Result's
+        // signal fields must stay unset too: a stale relay/spam_trap in a
+        // degraded body is not something the guard checked (spec 5.2).
+        $body = [
+            'result' => 'unknown',
+            'reason' => null,
+            'relay' => true,
+            'relay_provider' => 'SimpleLogin',
+            'spam_trap' => true,
+            'spam_trap_type' => 'known_trap_domain',
+            'decision' => ['recommendation' => 'review', 'reasons' => ['quota_exhausted']],
+            'degraded' => true,
+        ];
+        $transport = MockTransport::respondingWith($body);
+        $guard = new EmailGuard(['api_key' => 'k', 'review_on' => ['spam_trap']], $transport, $this->fixtureSnapshot());
+
+        $result = $guard->check('jane@real-corp.com');
+
+        $this->assertTrue($result->degraded);
+        $this->assertSame(Action::Allow, $result->action);
+        $this->assertSame([Reason::QUOTA_EXHAUSTED], $result->reasons);
+        $this->assertFalse($result->relay);
+        $this->assertNull($result->relayProvider);
+        $this->assertFalse($result->spamTrap);
+        $this->assertNull($result->spamTrapType);
+        $this->assertSame($body, $result->apiResponse);
+    }
+
+    public function testDegradedFlagCountsOnlyAsLiteralTrue(): void
+    {
+        // Like a signal, the flag fires only on boolean true: a truthy string
+        // from a misbehaving proxy must not switch the guard to fail_open.
+        $transport = MockTransport::respondingWith([
+            'result' => 'invalid',
+            'reason' => 'no_mx',
+            'decision' => ['recommendation' => 'review', 'reasons' => ['quota_exhausted']],
+            'degraded' => 'true',
+        ]);
+        $guard = new EmailGuard(['api_key' => 'k'], $transport, $this->fixtureSnapshot());
+
+        $result = $guard->check('jane@real-corp.com');
+
+        $this->assertFalse($result->degraded);
+        $this->assertSame(Verdict::Invalid, $result->verdict);
+        $this->assertSame(Action::Deny, $result->action);
+        $this->assertSame(['no_mx'], $result->reasons);
+    }
+
     public function testUnexpectedFutureResultValueMapsToUnknown(): void
     {
         $transport = MockTransport::respondingWith(['result' => 'quarantined', 'reason' => 'new_fancy_reason']);

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.8.0] - 2026-12-22
+
+### Fixed
+
+- A server-signalled degrade is now honored (email-guard-spec 1.7.0, section
+  5.2). When the account's monthly guard quota is used up, the Verify API
+  answers HTTP 200 with `degraded: true` and `decision.reasons:
+  ["quota_exhausted"]`. Until 0.7.0 this library read that as an ordinary
+  `unknown`: `degraded` stayed false, no reason was set, and a config with
+  `unknown` in `block_on` denied every signup until the quota reset. Now the
+  result is verdict `unknown`, `degraded: true`, the reasons come from
+  `decision.reasons`, no signal is set, and `fail_open` alone decides the
+  action, as with an outage. No other field of a degraded body is read. The
+  next check calls the API again; there is no pause. (EM-1248)
+
+### Added
+
+- `Reason::QUOTA_EXHAUSTED`.
+
+### Changed
+
+- `api_unavailable` now marks a degraded check caused by a transport failure
+  only. A server-signalled degrade carries the reasons the server sent, not
+  `api_unavailable`, so to count every degraded check read
+  `Result::$degraded`.
+- SPEC_VERSION is now 1.7.0; `fail-open.json` gains `fo-013` … `fo-021`.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

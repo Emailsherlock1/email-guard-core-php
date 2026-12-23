@@ -11,7 +11,9 @@ final class Result
 {
     /**
      * @param list<string> $reasons ordered reason codes, possibly empty
-     * @param bool $degraded true only when a wanted API call failed
+     * @param bool $degraded true only when a wanted API call failed, or the
+     *   API answered that it deliberately did not check (spec 5.2, e.g. a
+     *   used-up quota)
      * @param bool $apiCalled whether the transport was hit at all
      * @param array<string, mixed>|null $apiResponse raw decoded API response,
      *   informational only; it never influences the action
