@@ -32,6 +32,20 @@ final class Result
      *   is true: "known_trap_domain" (curated registry) or
      *   "reputation_heuristic" (inferred, and so the weaker of the two). Null
      *   otherwise. Informational, but worth reading before acting on a deny.
+     * @param bool $blockedDomain the blocked_domain signal (spec 6.5): the
+     *   domain is on the API's curated blocklist of malicious or impersonation
+     *   domains. Only ever set by the remote check. The one signal the default
+     *   block_on lists, so it denies unless the integrator configures a
+     *   block_on without it.
+     * @param ?string $blockedDomainLabel short public label of the block (e.g.
+     *   "confirmed phishing") when $blockedDomain is true and one was recorded,
+     *   null otherwise. Informational.
+     * @param bool $freeEmail the free_email signal (spec 6.5): the domain is a
+     *   freemail provider. False also when the API has not classified the
+     *   domain yet; the raw `free_email: null` is in $apiResponse. Only ever
+     *   set by the remote check. Inert unless listed.
+     * @param bool $parked the parked signal (spec 6.5): the domain is parked or
+     *   for sale. Only ever set by the remote check. Inert unless listed.
      */
     public function __construct(
         public readonly Verdict $verdict,
@@ -44,6 +58,10 @@ final class Result
         public readonly ?string $relayProvider = null,
         public readonly bool $spamTrap = false,
         public readonly ?string $spamTrapType = null,
+        public readonly bool $blockedDomain = false,
+        public readonly ?string $blockedDomainLabel = null,
+        public readonly bool $freeEmail = false,
+        public readonly bool $parked = false,
     ) {
     }
 

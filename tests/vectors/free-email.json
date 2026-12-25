@@ -1,0 +1,87 @@
+{
+  "format": "email-guard-vectors/1",
+  "spec_version": "1.8.0",
+  "category": "free-email",
+  "vectors": [
+    {
+      "id": "free-001",
+      "description": "free_email is inert by default: a freemail address passes on its verdict",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": true }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-002",
+      "description": "free_email in review_on flags a freemail address for review while the verdict stays valid",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": true }
+      },
+      "expected": { "verdict": "valid", "action": "review", "reasons": ["mailbox_accepts", "free_email"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-003",
+      "description": "free_email in block_on denies a freemail address, as a B2B lead form may want",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": true }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "free_email"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-004",
+      "description": "free_email:null means the domain is not classified yet and reads as false, even when free_email is listed",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": null }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-005",
+      "description": "free_email:false is not active even when free_email is listed",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": false }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-006",
+      "description": "an absent free_email field reads as false",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts" }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-007",
+      "description": "deny beats review: free_email in both lists denies",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["free_email"], "review_on": ["free_email"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "free_email": true }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "free_email"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "free-008",
+      "description": "signals never fire on a degraded check: free_email in block_on does not turn an outage into a deny",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "free_email"] },
+        "api": "unavailable"
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["api_unavailable"], "degraded": true, "api_called": true }
+    }
+  ]
+}

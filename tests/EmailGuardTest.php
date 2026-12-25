@@ -79,8 +79,8 @@ final class EmailGuardTest extends TestCase
 
     public function testSpamTrapSignalIsExposedOnResultEvenWhenNotBlocked(): void
     {
-        // Same contract as relay: the default config lists no signal, so the
-        // address is allowed, but the integrator still sees the finding.
+        // Same contract as relay: the default config does not list
+        // `spam_trap`, so the address is allowed, but the integrator still sees the finding.
         $transport = MockTransport::respondingWith([
             'result' => 'valid',
             'reason' => 'mailbox_accepts',
@@ -93,6 +93,44 @@ final class EmailGuardTest extends TestCase
 
         $this->assertTrue($result->spamTrap);
         $this->assertSame('known_trap_domain', $result->spamTrapType);
+        $this->assertTrue($result->isAllowed());
+        $this->assertSame(['mailbox_accepts'], $result->reasons);
+    }
+
+    public function testBlockedDomainDeniesByDefaultAndCarriesItsPublicLabel(): void
+    {
+        $transport = MockTransport::respondingWith([
+            'result' => 'unknown',
+            'reason' => null,
+            'domain' => ['name' => 'phishy-corp.com', 'blocked' => true, 'blocked_label' => 'confirmed phishing'],
+        ]);
+        $guard = new EmailGuard(['api_key' => 'k'], $transport, $this->fixtureSnapshot());
+
+        $result = $guard->check('jane@phishy-corp.com');
+
+        $this->assertTrue($result->isDenied());
+        $this->assertTrue($result->blockedDomain);
+        $this->assertSame('confirmed phishing', $result->blockedDomainLabel);
+        $this->assertSame(['blocked_domain'], $result->reasons);
+    }
+
+    public function testFreeEmailAndParkedAreExposedOnResultEvenWhenNotListed(): void
+    {
+        $transport = MockTransport::respondingWith([
+            'result' => 'valid',
+            'reason' => 'mailbox_accepts',
+            'free_email' => true,
+            'parked' => true,
+            'domain' => ['name' => 'real-corp.com', 'blocked' => false, 'blocked_label' => 'stale label'],
+        ]);
+        $guard = new EmailGuard(['api_key' => 'k'], $transport, $this->fixtureSnapshot());
+
+        $result = $guard->check('jane@real-corp.com');
+
+        $this->assertTrue($result->freeEmail);
+        $this->assertTrue($result->parked);
+        $this->assertFalse($result->blockedDomain);
+        $this->assertNull($result->blockedDomainLabel);
         $this->assertTrue($result->isAllowed());
         $this->assertSame(['mailbox_accepts'], $result->reasons);
     }
@@ -184,7 +222,7 @@ final class EmailGuardTest extends TestCase
         // inert by design, so this list is how an integrator tells a typo from
         // a signal this version predates. The order is the order active signals
         // append their reasons, which the vectors compare as a sequence.
-        $this->assertSame(['relay', 'spam_trap'], Signal::names());
+        $this->assertSame(['relay', 'spam_trap', 'blocked_domain', 'free_email', 'parked'], Signal::names());
     }
 
     public function testNon2xxDegradesAndAttributesHttpBucket(): void

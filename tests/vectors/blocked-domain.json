@@ -1,0 +1,157 @@
+{
+  "format": "email-guard-vectors/1",
+  "spec_version": "1.8.0",
+  "category": "blocked-domain",
+  "vectors": [
+    {
+      "id": "blocked-001",
+      "description": "the default policy denies a blocklisted domain: the API answers unknown with no reason, and the signal carries the decision",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "domain": {"name": "phishy-corp.com", "blocked": true, "blocked_label": "confirmed phishing"} }
+      },
+      "expected": { "verdict": "unknown", "action": "deny", "reasons": ["blocked_domain"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-002",
+      "description": "the signal is read from domain.blocked, never from the API's own decision: a deny recommendation without domain.blocked changes nothing",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "domain": null, "decision": {"recommendation": "deny", "reasons": ["blocked_domain"]} }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": [], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-003",
+      "description": "a configured block_on replaces the default list: without blocked_domain in it, a blocklisted domain passes on its verdict",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable"] },
+        "api": { "result": "unknown", "reason": null, "domain": {"name": "phishy-corp.com", "blocked": true, "blocked_label": "confirmed phishing"} }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": [], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-004",
+      "description": "blocked_domain overlays the verdict: a cached valid verdict stays valid and the address is denied",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "domain": {"name": "phishy-corp.com", "blocked": true, "blocked_label": null} }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "blocked_domain"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-005",
+      "description": "blocked_domain in review_on, with a block_on that omits it, flags the address for review",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable"], "review_on": ["blocked_domain"] },
+        "api": { "result": "unknown", "reason": null, "domain": {"name": "phishy-corp.com", "blocked": true, "blocked_label": "confirmed phishing"} }
+      },
+      "expected": { "verdict": "unknown", "action": "review", "reasons": ["blocked_domain"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-006",
+      "description": "deny beats review: a review_on entry does not soften blocked_domain in the default block_on",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["blocked_domain"] },
+        "api": { "result": "unknown", "reason": null, "domain": {"name": "phishy-corp.com", "blocked": true, "blocked_label": "confirmed phishing"} }
+      },
+      "expected": { "verdict": "unknown", "action": "deny", "reasons": ["blocked_domain"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-007",
+      "description": "domain.blocked:false is not active; the address passes",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "domain": {"name": "example-corp.com", "blocked": false, "blocked_label": null} }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-008",
+      "description": "domain:null reads as false: the API holds no data for the domain",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "domain": null }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-009",
+      "description": "an absent domain object reads as false: an API version that predates the field never fires the signal",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts" }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-010",
+      "description": "a domain that is not an object reads as false",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "domain": "blocked" }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-011",
+      "description": "only boolean true fires the signal: the string \"true\" does not",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "domain": {"name": "example-corp.com", "blocked": "true"} }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-012",
+      "description": "a top-level blocked field is not the source: only the member of the domain object counts",
+      "input": {
+        "email": "jane@example-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "blocked": true, "domain": {"name": "example-corp.com", "blocked": false} }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "blocked-013",
+      "description": "signals never fire on a transport failure: the default blocked_domain does not turn an outage into a deny",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": "unavailable"
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["api_unavailable"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "blocked-014",
+      "description": "a server-signalled degrade ignores a stale domain.blocked in the body",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "unknown", "reason": null, "domain": {"name": "phishy-corp.com", "blocked": true}, "decision": {"recommendation": "review", "reasons": ["quota_exhausted"]}, "degraded": true }
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["quota_exhausted"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "blocked-015",
+      "description": "two active signals append both reasons in the order of the section 6.5 table, not the order of the lists",
+      "input": {
+        "email": "jane@phishy-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["blocked_domain", "relay"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "relay": true, "domain": {"name": "phishy-corp.com", "blocked": true} }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "relay", "blocked_domain"], "degraded": false, "api_called": true }
+    }
+  ]
+}

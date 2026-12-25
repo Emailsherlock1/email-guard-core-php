@@ -24,13 +24,19 @@ use Emailsherlock\EmailGuard\Local\SyntaxChecker;
  */
 final class EmailGuard
 {
-    public const VERSION = '0.8.0';
-    public const SPEC_VERSION = '1.7.0';
+    public const VERSION = '0.9.0';
+    public const SPEC_VERSION = '1.8.0';
     public const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
+
+    /**
+     * The default `block_on` (spec 6.3). Public so an integration with a
+     * config tree of its own reads it instead of keeping a copy.
+     */
+    public const DEFAULT_BLOCK_ON = ['invalid', 'disposable', Signal::BLOCKED_DOMAIN];
 
     private const DEFAULTS = [
         'api_key' => null,
-        'block_on' => ['invalid', 'disposable'],
+        'block_on' => self::DEFAULT_BLOCK_ON,
         'review_on' => [],
         'fail_open' => true,
         'timeout_ms' => 800,
@@ -168,6 +174,10 @@ final class EmailGuard
             relayProvider: $signalDetails[Signal::RELAY],
             spamTrap: $signals[Signal::SPAM_TRAP],
             spamTrapType: $signalDetails[Signal::SPAM_TRAP],
+            blockedDomain: $signals[Signal::BLOCKED_DOMAIN],
+            blockedDomainLabel: $signalDetails[Signal::BLOCKED_DOMAIN],
+            freeEmail: $signals[Signal::FREE_EMAIL],
+            parked: $signals[Signal::PARKED],
         );
 
         // Telemetry (section 11): record the decision for later batched
@@ -285,11 +295,12 @@ final class EmailGuard
      *
      * A signal is true only on a literal boolean true, so a missing field, a
      * null, or a truthy string never fires it: an API version that predates a
-     * signal must read as "not set", never as "set".
+     * signal must read as "not set", never as "set". The same rule turns
+     * `free_email: null` (domain not classified yet) into "not set".
      *
      * The detail field rides along informationally and is kept only when its
      * signal is true, which is what {@see Result} promises about
-     * relay_provider / spam_trap_type. A detail without its signal would be a
+     * relay_provider / spam_trap_type / blocked_label. A detail without its signal would be a
      * value nothing in the decision path can explain.
      *
      * @param array<string, mixed> $response
@@ -301,14 +312,33 @@ final class EmailGuard
         $signals = [];
         $details = [];
         foreach (Signal::FIELDS as $name => [$sourceField, $detailField]) {
-            $signals[$name] = ($response[$sourceField] ?? null) === true;
-            $detail = $response[$detailField] ?? null;
+            $signals[$name] = self::readField($response, $sourceField) === true;
+            $detail = $detailField !== null ? self::readField($response, $detailField) : null;
             $details[$name] = $signals[$name] && is_string($detail) && $detail !== ''
                 ? $detail
                 : null;
         }
 
         return [$signals, $details];
+    }
+
+    /**
+     * One response field by its {@see Signal::FIELDS} name, where a dot reaches
+     * into a nested object. Null when any step is missing or not an object.
+     *
+     * @param array<string, mixed> $response
+     */
+    private static function readField(array $response, string $field): mixed
+    {
+        $value = $response;
+        foreach (explode('.', $field) as $key) {
+            if (!is_array($value)) {
+                return null;
+            }
+            $value = $value[$key] ?? null;
+        }
+
+        return $value;
     }
 
     /**

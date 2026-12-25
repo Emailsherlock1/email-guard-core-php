@@ -26,8 +26,19 @@ final class Signal
     /** The mail host is a known or suspected spam trap (spec 1.5.0). */
     public const SPAM_TRAP = 'spam_trap';
 
+    /** The domain is on the API's curated blocklist (spec 1.8.0). In the default block_on. */
+    public const BLOCKED_DOMAIN = 'blocked_domain';
+
+    /** The domain is a freemail provider (spec 1.8.0). */
+    public const FREE_EMAIL = 'free_email';
+
+    /** The domain is parked or for sale (spec 1.8.0). */
+    public const PARKED = 'parked';
+
     /**
-     * Signal name => [boolean source field, detail field] in the API response.
+     * Signal name => [boolean source field, detail field or null] in the API
+     * response. A dot reaches into a nested object: `domain.blocked` is the
+     * `blocked` member of the `domain` object.
      *
      * The array order is load-bearing: it is the order active signals append
      * their reasons (spec 6.4), and the conformance vectors compare reason
@@ -35,13 +46,16 @@ final class Signal
      *
      * The detail field is informational and never influences the action
      * (`relay_provider` names the service, `spam_trap_type` says how the host
-     * was identified).
+     * was identified, `domain.blocked_label` is the public label of the block).
      *
-     * @var array<string, array{string, string}>
+     * @var array<string, array{string, string|null}>
      */
     public const FIELDS = [
         self::RELAY => ['relay', 'relay_provider'],
         self::SPAM_TRAP => ['spam_trap', 'spam_trap_type'],
+        self::BLOCKED_DOMAIN => ['domain.blocked', 'domain.blocked_label'],
+        self::FREE_EMAIL => ['free_email', null],
+        self::PARKED => ['parked', null],
     ];
 
     /**

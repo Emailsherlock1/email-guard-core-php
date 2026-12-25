@@ -53,11 +53,11 @@ final class Reason
      * reason: it rides the result's reason list so telemetry can attribute a
      * relay-driven decision.
      *
-     * A signal reason is the signal's own name, so these two constants are
-     * deliberately equal to {@see Signal::RELAY} / {@see Signal::SPAM_TRAP}
-     * rather than derived from them: this class is the reason vocabulary and
-     * {@see Signal} the signal vocabulary, and a caller reading a reason list
-     * should not have to know that one is spelled from the other.
+     * A signal reason is the signal's own name, so the signal reasons below
+     * are the {@see Signal} constants under a second name: this class is the
+     * reason vocabulary and {@see Signal} the signal vocabulary, and a caller
+     * reading a reason list should not have to know that one is spelled from
+     * the other.
      */
     public const RELAY = Signal::RELAY;
 
@@ -67,6 +67,19 @@ final class Reason
      * reputation, which is why the address accepting mail is not reassuring.
      */
     public const SPAM_TRAP = Signal::SPAM_TRAP;
+
+    /**
+     * Appended when the `blocked_domain` signal is active (spec 6.5): the
+     * domain is on the API's curated blocklist of malicious or impersonation
+     * domains.
+     */
+    public const BLOCKED_DOMAIN = Signal::BLOCKED_DOMAIN;
+
+    /** Appended when the `free_email` signal is active (spec 6.5): a freemail provider. */
+    public const FREE_EMAIL = Signal::FREE_EMAIL;
+
+    /** Appended when the `parked` signal is active (spec 6.5): a parked or for-sale domain. */
+    public const PARKED = Signal::PARKED;
 
     private function __construct()
     {

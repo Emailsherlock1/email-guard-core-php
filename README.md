@@ -38,7 +38,7 @@ With an API key and a policy:
 ```php
 $guard = new EmailGuard([
     'api_key'   => getenv('EMAILSHERLOCK_API_KEY'),
-    'block_on'  => ['invalid', 'disposable'],   // default
+    'block_on'  => ['invalid', 'disposable', 'blocked_domain'],   // default
     'review_on' => ['catch_all'],               // hold for confirmation
 ]);
 
@@ -70,7 +70,7 @@ the signal fields below.
 | Key | Default | Notes |
 |---|---|---|
 | `api_key` | `null` | null disables the remote check entirely |
-| `block_on` | `['invalid', 'disposable']` | verdicts and signals that deny |
+| `block_on` | `['invalid', 'disposable', 'blocked_domain']` | verdicts and signals that deny |
 | `review_on` | `[]` | verdicts and signals that flag for a second gate |
 | `fail_open` | `true` | an API outage lets addresses through, never blocks them |
 | `timeout_ms` | `800` | total budget for the API call |
@@ -99,33 +99,43 @@ next check calls the API again, so checks resume when the quota resets.
 
 A signal is a property the API reports alongside the verdict rather than
 instead of it, so an address can be `valid` and still carry one. Signals come
-only from the remote check, and each stays inert until you name it in
-`block_on` or `review_on`.
+only from the remote check. `blocked_domain` is in the default `block_on`; every
+other signal stays inert until you name it in `block_on` or `review_on`.
 
 | Signal | `Result` fields | What it says |
 |---|---|---|
 | `relay` | `relay`, `relayProvider` | the address is a masked forwarder (Apple Hide My Email, SimpleLogin, Cloudflare Email Routing, …). It reaches a real person, just not under this address. |
 | `spam_trap` | `spamTrap`, `spamTrapType` | the mail host is a known or suspected spam trap. It may well accept your mail, and that is the problem: sending to a trap is what costs you sender reputation. |
+| `blocked_domain` | `blockedDomain`, `blockedDomainLabel` | the domain is on our curated blocklist of malicious or impersonation domains. |
+| `free_email` | `freeEmail` | the domain is a freemail provider (gmail.com, web.de, …). False also while the API has not classified the domain. |
+| `parked` | `parked` | the domain is parked or for sale, which rarely runs a real mailbox. |
 
 ```php
 $guard = new EmailGuard([
     'api_key'   => $key,
     'review_on' => ['spam_trap'],   // hold it, do not hard-block it
-    'block_on'  => ['invalid', 'disposable', 'relay'],
+    'block_on'  => ['invalid', 'disposable', 'blocked_domain', 'relay'],
 ]);
 ```
+
+Your own `block_on` replaces the default list, so keep `blocked_domain` in it
+unless you want blocklisted domains to pass. For such a domain the API usually
+answers `unknown` with no reason, which a list without the signal lets through.
 
 When a listed signal fires, its name lands in `reasons` next to the verdict's
 own reason, so a decision stays attributable in your logs and in the dashboard.
 List a signal in both `block_on` and `review_on` and it denies: deny beats
 review, for signals as for verdicts.
 
-Two things worth knowing before you pick a list:
+Three things worth knowing before you pick a list:
 
 - `spamTrapType` says how the host was identified. `known_trap_domain` comes
   from a curated registry; `reputation_heuristic` is inferred and can be wrong
   about a real mailbox. That is why `review_on` is the safer home for
   `spam_trap`, and `block_on` a deliberate trade.
+- `free_email` says nothing bad about an address: most private people use one.
+  List it on a form that expects business addresses, such as a B2B lead form,
+  with a guard of its own for that form.
 - An unrecognized token in `block_on` / `review_on` does nothing at all: no
   error, no warning. That keeps a newer config working against an older
   install, but it also means a typo is invisible. `Signal::names()` returns the
