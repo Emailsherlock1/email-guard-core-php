@@ -1,0 +1,87 @@
+{
+  "format": "email-guard-vectors/1",
+  "spec_version": "1.8.0",
+  "category": "parked",
+  "vectors": [
+    {
+      "id": "parked-001",
+      "description": "parked is inert by default: an address on a parked domain passes on its verdict",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key" },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "parked": true }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-002",
+      "description": "parked in review_on flags the address for review while the verdict stays catch_all",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["parked"] },
+        "api": { "result": "catch_all", "reason": "catch_all_domain", "parked": true }
+      },
+      "expected": { "verdict": "catch_all", "action": "review", "reasons": ["catch_all_domain", "parked"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-003",
+      "description": "parked in block_on denies the address",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "parked"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "parked": true }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "parked"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-004",
+      "description": "parked:false is not active even when parked is listed",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["parked"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "parked": false }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-005",
+      "description": "an absent parked field reads as false",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "review_on": ["parked"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts" }
+      },
+      "expected": { "verdict": "valid", "action": "allow", "reasons": ["mailbox_accepts"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-006",
+      "description": "deny beats review: parked in both lists denies",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["parked"], "review_on": ["parked"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "parked": true }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "parked"], "degraded": false, "api_called": true }
+    },
+    {
+      "id": "parked-007",
+      "description": "signals never fire on a degraded check: parked in block_on does not turn an outage into a deny",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["invalid", "disposable", "parked"] },
+        "api": "unavailable"
+      },
+      "expected": { "verdict": "unknown", "action": "allow", "reasons": ["api_unavailable"], "degraded": true, "api_called": true }
+    },
+    {
+      "id": "parked-008",
+      "description": "all five signals active append their reasons in the order of the section 6.5 table, whatever the order of the lists",
+      "input": {
+        "email": "jane@parked-corp.com",
+        "config": { "api_key": "test-key", "block_on": ["parked", "blocked_domain"], "review_on": ["free_email", "spam_trap", "relay"] },
+        "api": { "result": "valid", "reason": "mailbox_accepts", "parked": true, "free_email": true, "domain": {"name": "parked-corp.com", "blocked": true}, "spam_trap": true, "relay": true }
+      },
+      "expected": { "verdict": "valid", "action": "deny", "reasons": ["mailbox_accepts", "relay", "spam_trap", "blocked_domain", "free_email", "parked"], "degraded": false, "api_called": true }
+    }
+  ]
+}

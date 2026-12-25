@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- Three signals (email-guard-spec 1.8.0, section 6.5): `blocked_domain` (the
+  response's `domain.blocked`), `free_email` and `parked`. `Result` gains
+  `blockedDomain`, `blockedDomainLabel`, `freeEmail` and `parked`; `Signal` and
+  `Reason` gain the three names. `free_email: null`, which the API sends for a
+  domain it has not classified yet, reads as false. (EM-5815)
+- `EmailGuard::DEFAULT_BLOCK_ON`, the default `block_on` for integrations that
+  define a config tree of their own.
+
+### Changed
+
+- The default `block_on` is `['invalid', 'disposable', 'blocked_domain']`. A
+  domain on the API's curated blocklist comes back as `unknown` with no reason,
+  so until 0.8.0 the default policy let a confirmed phishing domain through.
+  **If you set `block_on` yourself, add `blocked_domain`**: your list replaces
+  the default.
+- An entry of `Signal::FIELDS` may name a nested field (`domain.blocked`), and
+  its detail field may be null.
+- SPEC_VERSION is now 1.8.0; the vectors gain `blocked-domain.json`,
+  `free-email.json` and `parked.json`.
+
 ## [0.8.0] - 2026-12-22
 
 ### Fixed
